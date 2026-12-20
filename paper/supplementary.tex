@@ -241,10 +241,10 @@ Figure~\ref{fig:shap}.
     High-risk disease & 69 (36.9\,\%) \\
     Malignant disease & 155 (82.9\,\%) \\
     \addlinespace
-    \multicolumn{2}{l}{\textit{Outcomes (competing-risk encoding)}} \\
-    \quad Acute GvHD grade III--IV (alive, no relapse) & 16 (8.6\,\%) \\
-    \quad Relapse & 28 (15.0\,\%) \\
-    \quad TRM (dead without relapse) & 62 (33.2\,\%) \\
+    \multicolumn{2}{l}{\textit{Outcomes (time-to-first-event encoding)}} \\
+    \quad Acute GvHD grade III--IV (first event) & 40 (21.4\,\%) \\
+    \quad Relapse & 25 (13.4\,\%) \\
+    \quad TRM (death, no relapse or prior severe GvHD) & 41 (21.9\,\%) \\
     \quad Censored / alive & 81 (43.3\,\%) \\
     \quad Follow-up, median days & 676 (168--1604) \\
     \bottomrule
@@ -256,8 +256,8 @@ Figure~\ref{fig:shap}.
     18-month evaluation times (95\,\% bootstrap CI, 1\,000 resamples) for all
     models on the held-out test set ($n=29$).  Lower is better.
     Bold: best result per column.
-    GvHD IBS is near zero for all models due to the rarity of events (8.6\,\%
-    of the cohort) and is not a meaningful discriminator.
+    Labels follow the primary time-to-first-event hierarchy, under which the
+    GvHD endpoint carries 7 test-set events and a non-degenerate IBS.
     All models use aggregate HLA mismatch features; per-allele ESM-2 embeddings
     require registry-scale data.}
   \label{tab:ibs}
@@ -266,10 +266,10 @@ Figure~\ref{fig:shap}.
     \toprule
     \textbf{Model} & \textbf{GvHD} & \textbf{Relapse} & \textbf{TRM} \\
     \midrule
-    Cox (cause-specific)        & 0.000 (0.000--0.000) & 0.114 (0.011--0.245) & 0.202 (0.127--0.286) \\
-    \textbf{Fine--Gray}         & 0.000 (0.000--0.000) & \textbf{0.110} (0.016--0.232) & \textbf{0.202} (0.132--0.279) \\
-    Random Survival Forest      & 0.000 (0.000--0.000) & 0.129 (0.016--0.262) & 0.207 (0.129--0.293) \\
-    DeepHit (tabular HLA)       & 0.000 (0.000--0.000) & 0.117 (0.006--0.254) & 0.269 (0.191--0.345) \\
+    \textbf{Cox (cause-specific)} & 0.195 (0.091--0.312) & \textbf{0.112} (0.009--0.243) & \textbf{0.121} (0.069--0.184) \\
+    Fine--Gray                  & 0.191 (0.090--0.307) & 0.115 (0.004--0.262) & 0.136 (0.068--0.213) \\
+    Random Survival Forest      & \textbf{0.184} (0.095--0.286) & 0.130 (0.011--0.269) & 0.158 (0.081--0.244) \\
+    DeepHit (tabular HLA)       & 0.203 (0.094--0.327) & 0.134 (0.002--0.298) & 0.205 (0.093--0.318) \\
     \bottomrule
   \end{tabular}
 \end{table}

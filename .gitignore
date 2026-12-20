@@ -135,3 +135,6 @@ secrets/
 credentials/
 .vercel
 .env*.local
+
+# Tooling scratch
+.claude-flow/

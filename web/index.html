@@ -273,7 +273,7 @@
       <div class="stats">
         <div class="stat"><div class="s-num">0.88</div><div class="s-lbl">C-index, GvHD — CAPA (signed diff)</div><div class="s-meta">Directional simulation · vs 0.58 scalar distance · 6 seeds</div></div>
         <div class="stat"><div class="s-num">+0.31</div><div class="s-lbl">ΔC over direction-blind Cox</div><div class="s-meta">97% of oracle gap · non-overlapping CIs every seed</div></div>
-        <div class="stat"><div class="s-num">0.84</div><div class="s-lbl">C-index, relapse — Fine–Gray</div><div class="s-meta">Best UCI BMT baseline · single split · CI wide</div></div>
+        <div class="stat"><div class="s-num">0.67</div><div class="s-lbl">C-index, relapse — Cox (cross-validated)</div><div class="s-meta">UCI BMT baseline · 5×5 CV · ±0.16</div></div>
         <div class="stat"><div class="s-num">187</div><div class="s-lbl">Patients (UCI BMT)</div><div class="s-meta">Baselines only · no per-allele typing</div></div>
       </div>
       <p style="margin-top:28px;color:var(--ink-2);font-size:15px;line-height:1.66;max-width:44ch">CAPA's genuine advantage is <b>directional</b>: a symmetric scalar mismatch distance is blind to the <em>direction</em> of donor–recipient mismatch, while CAPA — learning from <b>signed difference embeddings</b> — recovers it. On UCI BMT we report tabular baselines as reference points; CAPA's ESM-2 step cannot run end-to-end there because the cohort records aggregate mismatch counts, not allele-level typing.</p>
@@ -314,13 +314,13 @@
   <!-- journal table -->
   <div class="reveal" style="margin-top:64px;max-width:760px">
     <table class="jtable">
-      <caption>Time-dependent C-index — UCI BMT · n = 29 test patients · single split. Tabular baselines only: CAPA's ESM-2 step requires registry-scale data with per-allele HLA typing, which UCI BMT lacks. All CIs span most of [0, 1]; treat as exploratory. GvHD: 2 events in test fold — not evaluable.</caption>
+      <caption>Time-dependent C-index — UCI BMT · n = 29 test patients · single split, time-to-first-event labels. Tabular baselines only: CAPA's ESM-2 step requires registry-scale data with per-allele HLA typing, which UCI BMT lacks. All CIs span most of [0, 1]; treat as exploratory. Every GvHD interval crosses chance.</caption>
       <thead><tr><th>Model</th><th>GvHD</th><th>Relapse</th><th>TRM</th></tr></thead>
       <tbody>
-        <tr><td>Cox-PH (cause-specific)</td><td>—</td><td>0.75</td><td>0.65</td></tr>
-        <tr><td>Fine–Gray <span style="font-family:var(--sans);font-size:11px;color:var(--ink-3)">best baseline</span></td><td>—</td><td class="best">0.84</td><td class="best">0.66</td></tr>
-        <tr><td>Random Survival Forest</td><td>—</td><td>0.48</td><td>0.65</td></tr>
-        <tr><td>DeepHit (tabular HLA)</td><td>—</td><td>0.65</td><td>0.57</td></tr>
+        <tr><td>Cox-PH (cause-specific)</td><td>0.41</td><td>0.84</td><td class="best">0.84</td></tr>
+        <tr><td>Fine–Gray <span style="font-family:var(--sans);font-size:11px;color:var(--ink-3)">best on relapse</span></td><td>0.43</td><td class="best">0.87</td><td>0.84</td></tr>
+        <tr><td>Random Survival Forest</td><td>0.48</td><td>0.82</td><td>0.78</td></tr>
+        <tr><td>DeepHit (tabular HLA)</td><td>0.45</td><td>0.73</td><td>0.65</td></tr>
       </tbody>
     </table>
   </div>

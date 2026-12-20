@@ -22,6 +22,7 @@ Run
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from dataclasses import dataclass, field
@@ -339,13 +340,62 @@ def load_real_embeddings(
     return names, loci, matrix
 
 
+REAL_BASELINES_PATH = PROJECT_ROOT / "data" / "results" / "real_baselines.json"
+
+#: JSON model key → display label used in Figure 5.
+_FIG5_MODEL_LABELS = {
+    "Cox PH": "Cox (cause-specific)",
+    "Fine-Gray": "Fine-Gray",
+    "RSF": "RSF",
+    "DeepHit (flat)": "DeepHit (tabular)",
+}
+
+
+def load_real_model_results() -> dict | None:
+    """Load held-out test-set C-indices from ``real_baselines.json``.
+
+    Returns ``{display_name: {event: (value, ci_lower, ci_upper)}}``, or
+    ``None`` when the results file is absent.  Reading the committed results
+    rather than hard-coding them keeps Figure 5 and Table 1 from drifting
+    apart when the baselines are re-run.
+    """
+    if not REAL_BASELINES_PATH.exists():
+        return None
+    with REAL_BASELINES_PATH.open() as fh:
+        payload = json.load(fh)
+    results = payload.get("results")
+    if not results:
+        return None
+
+    out: dict = {}
+    for key, label in _FIG5_MODEL_LABELS.items():
+        if key not in results:
+            continue
+        per_event: dict = {}
+        for event, metrics in results[key].items():
+            c = metrics.get("cindex") or {}
+            value = c.get("value")
+            if value is None or not np.isfinite(value):
+                continue
+            per_event[event] = (
+                float(value),
+                float(c.get("ci_lower", value)),
+                float(c.get("ci_upper", value)),
+            )
+        if per_event:
+            out[label] = per_event
+    return out or None
+
+
 def load_data(synthetic: bool = False) -> FigureData:
     """Load real data where available, falling back to synthetic.
 
-    Embeddings (Figures 2) come from the real 270-allele ESM-2 cache when it
-    is present. The cohort-level panels (Figures 3-6) remain synthetic because
-    the UCI BMT dataset records aggregate mismatch scores rather than
-    per-allele typing strings; see the manuscript for this limitation.
+    Embeddings (Figure 2) come from the real 270-allele ESM-2 cache and the
+    Figure 5 concordance indices from ``data/results/real_baselines.json``,
+    when each is present. The remaining cohort-level panels (Figures 3, 4, 6)
+    remain synthetic because the UCI BMT dataset records aggregate mismatch
+    scores rather than per-allele typing strings; see the manuscript for this
+    limitation.
     """
     rng = np.random.default_rng(42)
     data = _make_synthetic(rng)
@@ -363,6 +413,20 @@ def load_data(synthetic: bool = False) -> FigureData:
         logger.warning(
             "Falling back to SYNTHETIC embeddings for Figure 2 — "
             "run scripts/compute_embeddings.py to build the real cache"
+        )
+
+    real_models = load_real_model_results()
+    if real_models is not None:
+        data.model_results = real_models
+        logger.info(
+            "Figure 5 C-indices loaded from %s",
+            REAL_BASELINES_PATH.relative_to(PROJECT_ROOT),
+        )
+    else:
+        logger.warning(
+            "Falling back to HARD-CODED Figure 5 C-indices — "
+            "run scripts/run_real_baselines.py to regenerate %s",
+            REAL_BASELINES_PATH.relative_to(PROJECT_ROOT),
         )
     return data
 

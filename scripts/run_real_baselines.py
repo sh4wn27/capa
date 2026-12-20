@@ -14,10 +14,19 @@ Outputs
 Usage
 -----
     uv run python scripts/run_real_baselines.py
+    uv run python scripts/run_real_baselines.py --hierarchy outcome
+
+The default event-priority hierarchy is ``earliest`` (time-to-first-event), the
+only one of the three consistent with the DeepHit time-to-first-event
+likelihood; see ``scripts/run_hierarchy_sensitivity.py``.  Results are written
+to ``real_baselines.json`` for ``earliest`` and to
+``real_baselines_<hierarchy>.json`` otherwise, so the sensitivity runs do not
+overwrite the primary specification.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import sys
@@ -518,7 +527,24 @@ def run_kfold_cv(
 # Main
 # ---------------------------------------------------------------------------
 
+def _parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    p.add_argument(
+        "--hierarchy",
+        choices=["earliest", "outcome", "gvhd_first"],
+        default="earliest",
+        help="Event-priority hierarchy for the competing-risks labels. "
+             "'earliest' (time-to-first-event) is the primary specification; "
+             "see scripts/run_hierarchy_sensitivity.py.",
+    )
+    return p.parse_args()
+
+
 def main() -> None:
+    args = _parse_args()
     data_path = PROJECT_ROOT / "data" / "raw" / "bone-marrow.arff"
     out_dir = PROJECT_ROOT / "data" / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -529,7 +555,12 @@ def main() -> None:
     logger.info("Loaded %d patients, %d columns", len(df), len(df.columns))
 
     # ── 2. Event labels ───────────────────────────────────────────────────────
-    etype_all, etime_all = make_event_labels(df)
+    # Imported here, not at module scope: run_hierarchy_sensitivity imports
+    # from this module, so a top-level import would be circular.
+    from scripts.run_hierarchy_sensitivity import make_labels
+
+    logger.info("Event-priority hierarchy: %s", args.hierarchy)
+    etype_all, etime_all = make_labels(df, args.hierarchy)  # clipped to MAX_DAYS
     df["_etype"] = etype_all
     df["_etime"] = etime_all
 
@@ -761,10 +792,12 @@ def main() -> None:
             return int(obj)
         raise TypeError(type(obj))
 
-    out_path = out_dir / "real_baselines.json"
+    suffix = "" if args.hierarchy == "earliest" else f"_{args.hierarchy}"
+    out_path = out_dir / f"real_baselines{suffix}.json"
     with out_path.open("w") as fh:
         json.dump(
             {
+                "hierarchy": args.hierarchy,
                 "n_train": len(X_tr),
                 "n_val": len(X_vl),
                 "n_test": len(X_te),

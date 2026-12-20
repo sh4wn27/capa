@@ -125,7 +125,7 @@ risk inside the TCE ``permissive'' category: core TCE3 mismatches carry lower
 TRM than other motif-matched TCE3 mismatches (HR $0.74$, $0.61$--$0.90$)
 without improving discrimination.  On the small UCI BMT cohort ($n=187$), which lacks
 allele typing, tabular baselines reach cross-validated relapse
-$C = 0.60 \pm 0.14$.
+$C = 0.67 \pm 0.16$.
 \emph{Conclusion.}  A learned representation captures directional
 alloreactivity that scalar distances provably cannot, and direction is a
 measurable property of real donor--recipient pairs.  Residue-level structure
@@ -342,30 +342,34 @@ Each record includes: (i) aggregate HLA compatibility scores at five loci
 mismatch, graft source, CD34$^+$ cell dose, CMV serostatus, ABO match, and
 primary disease category; and (iii) competing time-to-event outcomes.
 
-For the competing-risks analysis, we applied a priority hierarchy to assign
-each patient a single primary event type using survival time as the common
-time axis: (1)~relapse takes priority, (2)~transplant-related mortality
-(dead without relapse) overrides GvHD, (3)~severe acute GvHD (grade III--IV,
-alive and not relapsed) is the lowest-priority event, and (4)~all remaining
-patients are censored.  This hierarchy encodes the clinical decision framework
-for HSCT donor selection: relapse is placed first because it represents
-treatment failure and is the endpoint most directly modifiable by
-allele-compatibility---fine-grained HLA matching reduces the graft-vs-leukaemia
-benefit loss from mismatches at specific loci.  TRM is assigned second because
-it is largely non-immunological (organ toxicity, infection) and occurs
-independently of GvHD resolution in most patients.  GvHD is ranked lowest
-because it is a transient, often treatable complication whose long-term
-mortality contribution is captured in the TRM category; patients surviving
-acute GvHD grade III--IV without relapse or death represent the subset where
-the ``GvHD'' label is most clinically distinct.  We acknowledge that this
-prioritisation introduces a simplification: in reality, GvHD and TRM overlap
-temporally and causally (GvHD-attributable mortality is coded as TRM here).
-Section~\ref{sec:hierarchy} re-derives the labels under two alternative
-orderings and shows that this choice materially changes every endpoint on this
-cohort; separate latent-time competing-risks models remain future work.  Under this encoding: 28 patients experienced relapse
-(15.0\,\%), 62 died without relapsing (TRM, 33.2\,\%), 16 had severe acute
-GvHD and survived without relapse (8.6\,\%), and 81 were censored (43.3\,\%).
-Survival times were right-censored at day 730.
+For the competing-risks analysis, each patient is assigned a single primary
+event type by the standard \emph{time-to-first-event} construction: whichever
+of severe acute GvHD (grade III--IV), relapse, or death without relapse
+occurred first is the recorded event, and the recorded time is that event's own
+time---aGvHD onset is taken from the cohort's
+\texttt{days\_to\_acute\_gvhd\_iii\_iv} field, while relapse and death use the
+survival endpoint.  Patients with none of the three are censored.  We adopt
+this ordering as the primary specification because it is the only one of the
+orderings we examined that is internally consistent with the DeepHit
+likelihood, which models the time to the first event: a label set in which a
+patient's recorded time is not the time of the recorded event does not satisfy
+the event-time semantics the likelihood assumes.
+
+This choice is load-bearing rather than cosmetic.  An alternative ordering that
+reads as ``what ultimately happened to this patient''---relapse over TRM over
+GvHD, with the survival endpoint as the common time axis---encodes the clinical
+decision framing of HSCT donor selection, but because aGvHD III/IV is an early
+event in this cohort it reassigns most GvHD cases to relapse or TRM and renders
+the GvHD endpoint unevaluable.  Section~\ref{sec:hierarchy} re-derives the
+labels under that ordering and one further alternative, and reports how every
+endpoint moves; no result on this cohort should be read as independent of the
+choice.  We also note a simplification that no ordering removes: GvHD and TRM
+overlap temporally and causally, and GvHD-attributable mortality occurring
+after aGvHD onset is not separated out here.  Separate latent-time
+competing-risks models remain future work.  Under the primary encoding:
+40 patients experienced severe acute GvHD first (21.4\,\%), 25 relapsed
+(13.4\,\%), 41 died without relapsing or prior severe GvHD (TRM, 21.9\,\%), and
+81 were censored (43.3\,\%).  Survival times were right-censored at day 730.
 
 \paragraph{Data splitting.}
 The dataset was partitioned into training, validation, and test sets in a
@@ -1016,28 +1020,26 @@ on a registry cohort with ground-truth allele-level outcomes.
 
 Table~\ref{tab:cindex} reports time-dependent concordance indices for four
 tabular-feature competing-risks baselines on the held-out test set ($n=29$).
-Fine--Gray achieves the highest $C$-index on both evaluable end-points: 0.84
-(relapse) and 0.66 (TRM).  Cause-specific Cox is modestly lower at 0.75 and
-0.65 respectively.  A Random Survival Forest (500 trees, minimum leaf size 5)
-achieves 0.48 (relapse) and 0.65 (TRM), matching Cox on TRM but falling well
-below Fine--Gray on relapse, confirming that linear subdistribution hazard models
-outperform non-parametric tree ensembles on this small cohort.  The flat-feature
-DeepHit MLP achieves $C = 0.65$ for relapse and $C = 0.57$ for TRM using the
-correct NLL that includes a survival term for censored subjects
-(Equation~\ref{eq:nll}); this formulation substantially improves training
-relative to a loss that ignores censored subjects, and yields performance above
-chance discrimination on both end-points.
+Fine--Gray achieves the highest $C$-index on relapse (0.87) and
+cause-specific Cox on TRM (0.84), with the two models within each other's
+confidence intervals on both end-points.  A Random Survival Forest (500 trees,
+minimum leaf size 5) is lower on both (0.82 and 0.78) but with intervals that
+reach the chance floor, and the flat-feature DeepHit MLP is lowest
+(0.73 relapse, 0.65 TRM), using the NLL that includes a survival term for
+censored subjects (Equation~\ref{eq:nll}).  On the GvHD end-point every model
+is at or below chance (0.41--0.48), and all four intervals contain 0.5: the
+aggregate HLA and clinical features carry no detectable discriminative signal
+for severe acute GvHD on this cohort.
 
-Confidence intervals are wide for all models---particularly for relapse, where
-only 4 events occur in the test set---reflecting the fundamental statistical
-power limitation of a 29-patient held-out sample.  The GvHD end-point, with
-only 2 test-set events (the full dataset contains just 16 GvHD events out of
-187 patients, 8.6\,\%), cannot support a reliable C-index estimate and is
-excluded from the quantitative comparison.  These constraints underscore the
-motivation for CAPA: a model capable of extracting richer signal from
-allele-level HLA information via ESM-2 embeddings is particularly valuable on
-small, HLA-diverse cohorts where aggregate mismatch scores discard the majority
-of available immunological information.
+Confidence intervals are wide throughout---the test set contains 7 GvHD,
+3 relapse and 6 TRM events---reflecting the statistical power limitation of a
+29-patient held-out sample rather than any property of the models; the
+cross-validated estimates in Section~\ref{sec:cv} are the ones that should be
+read as performance.  These constraints underscore the motivation for CAPA: a
+model capable of extracting richer signal from allele-level HLA information via
+ESM-2 embeddings is particularly valuable on small, HLA-diverse cohorts where
+aggregate mismatch scores discard the majority of available immunological
+information.
 
 The grouped bar chart in Figure~\ref{fig:comparison} presents these results
 visually, with 95\,\% bootstrap confidence intervals.  Integrated Brier
@@ -1046,9 +1048,10 @@ Table~S2.
 
 \begin{table}[t!]
   \caption{Time-dependent concordance index (95\,\% bootstrap CI, 1\,000 resamples)
-    on the held-out test set ($n=29$) for all competing events.
+    on the held-out test set ($n=29$; 7 GvHD, 3 relapse, 6 TRM events) under the
+    primary time-to-first-event hierarchy (Section~\ref{sec:data}).
     Bold: best result per column.
-    GvHD: $n=2$ test-set events; concordance index is undefined (—).
+    Every GvHD interval contains the chance value $0.5$.
     All models use aggregate HLA mismatch scores; per-allele ESM-2 embeddings
     require registry-scale data with high-resolution HLA typing (see text).
     DeepHit NLL includes a survival term for censored subjects
@@ -1058,10 +1061,10 @@ Table~S2.
     \toprule
     \textbf{Model} & \textbf{GvHD} & \textbf{Relapse} & \textbf{TRM} \\
     \midrule
-    Cox (cause-specific)           & --- & 0.754 (0.527--1.000) & 0.647 (0.459--0.854) \\
-    \textbf{Fine--Gray}            & --- & \textbf{0.841} (0.691--1.000) & \textbf{0.655} (0.478--0.858) \\
-    Random Survival Forest         & --- & 0.478 (0.188--0.800) & 0.647 (0.437--0.868) \\
-    DeepHit (tabular HLA)          & --- & 0.652 (0.367--0.943) & 0.565 (0.370--0.752) \\
+    Cox (cause-specific)           & 0.405 (0.149--0.758) & 0.844 (0.666--1.000) & \textbf{0.843} (0.667--0.989) \\
+    \textbf{Fine--Gray}            & 0.429 (0.173--0.779) & \textbf{0.867} (0.714--1.000) & 0.835 (0.672--0.972) \\
+    Random Survival Forest         & \textbf{0.476} (0.221--0.791) & 0.822 (0.500--1.000) & 0.783 (0.500--1.000) \\
+    DeepHit (tabular HLA)          & 0.452 (0.195--0.760) & 0.733 (0.477--1.000) & 0.652 (0.476--0.840) \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1070,12 +1073,14 @@ Table~S2.
   \centering
   \includegraphics[width=\columnwidth]{figures/fig5_comparison}
   \caption{Time-dependent concordance index ($C$-index) on the UCI BMT
-    held-out test set ($n=29$) for relapse and TRM (GvHD omitted: only 2
-    test-set events).  Bars: point estimates from Table~\ref{tab:cindex};
-    error bars: 95\,\% bootstrap CIs (1\,000 resamples).  Horizontal dashed
-    line: chance discrimination ($C = 0.5$).  Fine--Gray achieves the highest
-    $C$-index on both end-points.  DeepHit numbers reflect the corrected
-    NLL formulation including a survival term for censored subjects.}
+    held-out test set ($n=29$) for all three competing events, under the
+    primary time-to-first-event hierarchy.  Bars: point estimates from
+    Table~\ref{tab:cindex}; error bars: 95\,\% bootstrap CIs (1\,000
+    resamples).  Horizontal dashed line: chance discrimination ($C = 0.5$).
+    Fine--Gray is highest on relapse and Cox on TRM, with overlapping
+    intervals; every GvHD interval crosses the chance line.  DeepHit numbers
+    reflect the corrected NLL formulation including a survival term for
+    censored subjects.}
   \label{fig:comparison}
 \end{figure}
 
@@ -1135,25 +1140,28 @@ reports test-set concordance indices for each subset.
   \caption{Feature ablation: cause-specific Cox $C$-index on the held-out test
     set ($n=29$).  The full model uses all 21 features; clinical-only removes
     the four aggregate HLA score columns; HLA-only retains only those four
-    columns.  95\,\% bootstrap CI (1\,000 resamples).  GvHD omitted ($n=2$
-    test-set events).}
+    columns.  95\,\% bootstrap CI (1\,000 resamples).  Every GvHD interval
+    contains the chance value $0.5$.}
   \label{tab:ablation}
-  \begin{tabular}{lcc}
+  \begin{tabular}{lccc}
     \toprule
-    \textbf{Feature set} & \textbf{Relapse} & \textbf{TRM} \\
+    \textbf{Feature set} & \textbf{GvHD} & \textbf{Relapse} & \textbf{TRM} \\
     \midrule
-    Full (clinical + aggregate HLA) & 0.754 (0.527--1.000) & 0.647 (0.459--0.854) \\
-    Clinical-only                   & 0.783 (0.585--1.000) & 0.655 (0.490--0.848) \\
-    HLA-only (aggregate scores)     & 0.486 (0.250--0.800) & 0.491 (0.305--0.674) \\
+    Full (clinical + aggregate HLA) & 0.405 (0.149--0.758) & 0.844 (0.666--1.000) & 0.843 (0.667--0.989) \\
+    Clinical-only                   & 0.405 (0.152--0.757) & 0.844 (0.666--1.000) & 0.835 (0.653--0.988) \\
+    HLA-only (aggregate scores)     & 0.539 (0.338--0.794) & 0.589 (0.307--0.907) & 0.504 (0.246--0.689) \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-The HLA-only model performs at near-chance levels ($C \approx 0.49$) on both
-end-points, demonstrating that the four aggregate mismatch score columns in the
-UCI BMT dataset carry essentially no independent discriminative information.
-Strikingly, the clinical-only model ($C = 0.78$ / $0.66$) matches or marginally
-exceeds the full model that includes HLA scores.  This result has a direct
+The HLA-only model performs at chance on TRM ($C = 0.504$) and on GvHD
+($C = 0.539$, interval spanning $0.338$--$0.794$), and only modestly above it on
+relapse ($C = 0.589$, interval spanning chance), indicating that the four
+aggregate mismatch score columns in the UCI BMT dataset carry little
+independent discriminative information.  Strikingly, the clinical-only model
+($C = 0.844$ / $0.835$ for relapse / TRM) matches the full model that includes
+HLA scores to within a thousandth on relapse and within the CI on TRM: adding
+the aggregate HLA columns to the clinical covariates changes nothing.  This result has a direct
 implication for CAPA's design rationale: the failure of aggregate HLA mismatch
 scores to discriminate survival outcomes is consistent with their known
 information loss---categorical 0/1 flags discard the amino-acid-level
@@ -1165,9 +1173,9 @@ basis.
 \subsection{Repeated Cross-Validation for Stable Performance Estimates}
 \label{sec:cv}
 
-With a test set of $n = 29$ patients (4 relapse events, 10 TRM events), the
+With a test set of $n = 29$ patients (7 GvHD, 3 relapse and 6 TRM events), the
 single-split concordance estimates carry large sampling variance: the
-bootstrap 95\,\% CI for Fine--Gray relapse spans 0.69--1.00.  To obtain more
+bootstrap 95\,\% CI for Fine--Gray relapse spans 0.71--1.00.  To obtain more
 stable estimates, we performed 5-repeat 5-fold stratified cross-validation
 (25 folds total, stratifying by event type to preserve event-rate balance) on
 the full $n = 187$ cohort.  Table~\ref{tab:cv} reports mean $\pm$ standard
@@ -1175,32 +1183,35 @@ deviation of the fold-level $C$-index for Cox and Fine--Gray.
 
 \begin{table}[t!]
   \caption{Repeated 5$\times$5 stratified cross-validation mean $C$-index
-    $\pm$ standard deviation across 25 folds ($n=187$ full cohort).
-    GvHD is excluded because fewer than 5 events appear per fold,
-    rendering the metric unreliable.
+    $\pm$ standard deviation across 25 folds ($n=187$ full cohort) under the
+    primary time-to-first-event hierarchy.
     Comparison with Table~\ref{tab:cindex} shows that the single held-out test
-    split produced optimistic estimates (relapse $C = 0.75$--$0.84$ vs.\
-    CV mean $0.60$--$0.63$).}
+    split produced optimistic estimates (relapse $C = 0.82$--$0.87$ vs.\
+    CV mean $0.67$; TRM $0.78$--$0.84$ vs.\ CV mean $0.62$--$0.63$).}
   \label{tab:cv}
-  \begin{tabular}{lcc}
+  \begin{tabular}{lccc}
     \toprule
-    \textbf{Model} & \textbf{Relapse} & \textbf{TRM} \\
+    \textbf{Model} & \textbf{GvHD} & \textbf{Relapse} & \textbf{TRM} \\
     \midrule
-    Cox (cause-specific) & $0.60 \pm 0.14$ & $0.56 \pm 0.06$ \\
-    Fine--Gray           & $0.63 \pm 0.15$ & $0.57 \pm 0.06$ \\
+    Cox (cause-specific) & $0.566 \pm 0.085$ & $0.673 \pm 0.160$ & $0.617 \pm 0.080$ \\
+    Fine--Gray           & $0.579 \pm 0.082$ & $0.665 \pm 0.175$ & $0.628 \pm 0.077$ \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-The CV estimates ($0.60$--$0.63$ for relapse, $0.56$--$0.57$ for TRM) are
-substantially lower than the single-split estimates in Table~\ref{tab:cindex}
-($0.75$--$0.84$ for relapse, $0.65$--$0.66$ for TRM), confirming that the
-test-set estimates are optimistic due to the small sample size.  The wide
-standard deviations ($\pm 0.14$--$0.15$ for relapse) quantify the high
-fold-to-fold variance imposed by fewer than 30 events per outcome.  The CV
+The CV estimates ($0.67$ for relapse, $0.62$--$0.63$ for TRM, $0.57$--$0.58$
+for GvHD) are substantially lower than the single-split estimates in
+Table~\ref{tab:cindex} ($0.82$--$0.87$ for relapse, $0.78$--$0.84$ for TRM),
+confirming that the test-set estimates are optimistic due to the small sample
+size; the GvHD endpoint moves in the opposite direction, from below chance on
+the single split to weakly above it under cross-validation, which is itself a
+demonstration that a 7-event test fold cannot measure discrimination.  The wide
+standard deviations ($\pm 0.16$--$0.18$ for relapse) quantify the high
+fold-to-fold variance imposed by fewer than 45 events per outcome.  The CV
 mean provides a more reliable estimate of expected out-of-sample performance:
-the classically achievable ceiling for relapse discrimination on this cohort,
-using aggregate HLA and clinical features, is approximately $C = 0.60$--$0.63$.
+the classically achievable ceiling on this cohort, using aggregate HLA and
+clinical features, is approximately $C = 0.67$ for relapse, $0.62$--$0.63$ for
+TRM, and $0.57$--$0.58$ for GvHD.
 Any improvement from ESM-2 structural allele embeddings on a registry dataset
 should be compared against this corrected baseline rather than the
 single-split test numbers.
@@ -1211,22 +1222,23 @@ single-split test numbers.
 Every result on the UCI BMT cohort depends on a choice that is not determined
 by the data.  A patient may develop severe aGvHD \emph{and} later relapse or
 die, but competing-risks models admit one event per patient, so a priority
-hierarchy decides which one is recorded.  Section~\ref{sec:data} ranks
-relapse above TRM above GvHD.  Since this ordering is a modelling decision
+hierarchy decides which one is recorded.  Section~\ref{sec:data} adopts the
+time-to-first-event construction.  Since this ordering is a modelling decision
 rather than an observation, we re-derived the labels under two alternatives
 and re-ran the tabular baselines under each.
 
 \paragraph{The three hierarchies.}
-\textbf{Outcome} is the manuscript's ordering (relapse $>$ TRM $>$ GvHD),
-which reads as ``what ultimately happened to this patient''; the event time is
-always the survival endpoint.  \textbf{GvHD-first} reverses the ranking
+\textbf{Earliest} is the manuscript's primary ordering (Section~\ref{sec:data}):
+the standard time-to-first-event construction, in which whichever event
+occurred first is recorded and the event time is that event's own time, with
+aGvHD onset taken from the cohort's \texttt{days\_to\_acute\_gvhd\_iii\_iv}
+field.  \textbf{Outcome} ranks relapse $>$ TRM $>$ GvHD, which reads as ``what
+ultimately happened to this patient''; the event time is always the survival
+endpoint.  \textbf{GvHD-first} reverses that ranking
 (GvHD $>$ relapse $>$ TRM) while holding event times fixed, isolating how much
-GvHD signal the outcome ordering suppresses.  \textbf{Earliest} is the
-standard time-to-first-event construction: whichever event occurred first is
-recorded, and the event time is that event's own time, with aGvHD onset taken
-from the cohort's \texttt{days\_to\_acute\_gvhd\_iii\_iv} field.  Only the
-third is internally consistent with the DeepHit likelihood, which models time
-to first event.
+GvHD signal the outcome ordering suppresses.  Only the first is internally
+consistent with the DeepHit likelihood, which models time to first event, which
+is why it is the specification we report throughout.
 
 \paragraph{The ordering is load-bearing.}
 In this cohort aGvHD III/IV is an early event: among the 40 affected patients,
@@ -1244,29 +1256,29 @@ hierarchy the GvHD endpoint is not merely weakly predicted but
 two GvHD events in the held-out split and were skipped entirely, and the
 remaining 10 returned a concordance of exactly $0.500$ because the fitted
 model produced constant risk predictions.  The value reported in
-Table~\ref{tab:hierarchy} is therefore a degenerate fit, not a measurement of
-weak signal.  Under either alternative hierarchy the endpoint becomes
-estimable, at $C = 0.566$--$0.603$.
+Table~\ref{tab:hierarchy} for that row is therefore a degenerate fit, not a
+measurement of weak signal.  Under the primary earliest hierarchy and under
+GvHD-first the endpoint becomes estimable, at $C = 0.566$--$0.603$.
 
-The competing endpoints move as well, and not negligibly: TRM concordance
-rises from $0.564$ to $0.617$--$0.631$ and relapse from $0.599$ to
-$0.635$--$0.673$ once GvHD cases are removed from those event pools.  No
-conclusion in this manuscript that rests on the UCI BMT cohort should be read
-as independent of this choice.
+The competing endpoints move as well, and not negligibly: relative to the
+outcome ordering, TRM concordance rises from $0.564$ to $0.617$--$0.636$ and
+relapse from $0.599$ to $0.635$--$0.673$ once GvHD cases are no longer absorbed
+into those event pools.  No conclusion in this manuscript that rests on the UCI
+BMT cohort should be read as independent of this choice.
 
-\paragraph{What we do and do not change.}
-We retain the outcome hierarchy as the primary specification, because it
-matches the clinical decision framing of Section~\ref{sec:data} and because
-changing it would not rescue the cohort: 40 GvHD events in 187 patients
-remains far below what is needed to fit the models of interest.  This choice
-has a cost we state explicitly: because the outcome ordering does not record
-time to first event, the DeepHit fits on this cohort optimise a likelihood
-whose event-time semantics the labels do not satisfy, and those fits should be
-read as an end-to-end pipeline check rather than as calibrated cumulative
-incidence estimates.  We report the
+\paragraph{What the choice does and does not buy.}
+We adopt the earliest hierarchy as the primary specification because it is the
+only one of the three whose labels satisfy the event-time semantics of the
+DeepHit likelihood: under the outcome ordering the recorded time is the
+survival endpoint even when the recorded event is GvHD, so the DeepHit fits
+optimise a likelihood the labels do not match and can only be read as an
+end-to-end pipeline check.  Adopting it does not rescue the cohort.  Forty
+GvHD events in 187 patients remains far below what is needed to fit the models
+of interest, and the GvHD endpoint is weakly estimable at best
+($C = 0.566 \pm 0.085$) even once every case is recorded.  We report the full
 sensitivity so that the GvHD results on this cohort are read as what they
-are---uninformative under the primary specification, and weakly estimable
-under alternatives---rather than as evidence either for or against the
+are---weakly estimable under the primary specification, and uninformative
+under the outcome ordering---rather than as evidence either for or against the
 method.  This is a further reason the directional claims of
 Sections~\ref{sec:eplet} and~\ref{sec:directional} rest on simulation and
 external metrics rather than on this cohort.
@@ -1288,6 +1300,10 @@ external metrics rather than on this cohort.
 Hierarchy & Model & \multicolumn{1}{c}{GvHD $n$} & \multicolumn{1}{c}{GvHD $C$}
  & \multicolumn{1}{c}{Relapse $C$} & \multicolumn{1}{c}{TRM $C$} \\
 \midrule
+\multirow{2}{*}{\textbf{Earliest} (primary)}
+  & Cox PH    & 40 & $0.566 \pm 0.085$ & $0.673 \pm 0.160$ & $0.617 \pm 0.080$ \\
+  & Fine--Gray & 40 & $0.579 \pm 0.082$ & $0.665 \pm 0.175$ & $0.628 \pm 0.077$ \\
+\midrule
 \multirow{2}{*}{Outcome}
   & Cox PH    & 16 & $0.500^{\dagger}$ & $0.599 \pm 0.136$ & $0.564 \pm 0.064$ \\
   & Fine--Gray & 16 & $0.500^{\dagger}$ & $0.627 \pm 0.153$ & $0.565 \pm 0.063$ \\
@@ -1295,10 +1311,6 @@ Hierarchy & Model & \multicolumn{1}{c}{GvHD $n$} & \multicolumn{1}{c}{GvHD $C$}
 \multirow{2}{*}{GvHD-first}
   & Cox PH    & 40 & $0.581 \pm 0.123$ & $0.635 \pm 0.167$ & $0.631 \pm 0.077$ \\
   & Fine--Gray & 40 & $0.603 \pm 0.132$ & $0.657 \pm 0.168$ & $0.636 \pm 0.076$ \\
-\midrule
-\multirow{2}{*}{Earliest}
-  & Cox PH    & 40 & $0.566 \pm 0.085$ & $0.673 \pm 0.160$ & $0.617 \pm 0.080$ \\
-  & Fine--Gray & 40 & $0.579 \pm 0.082$ & $0.665 \pm 0.175$ & $0.628 \pm 0.077$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -2341,10 +2353,10 @@ five-variable clinical tool for HSCT risk stratification
 \citep{gratwohl2009risk}---typically achieves concordance indices of
 0.60--0.65 in independent registry validations.  The Fine--Gray model,
 using the 21 clinical and HLA-score features available in the UCI BMT dataset,
-reaches $C = 0.84$ on relapse in the single test split, but cross-validated
-performance ($C = 0.63 \pm 0.15$) is more consistent with the EBMT benchmark.
-The wide single-split interval ($0.69$--$1.00$) reflects the well-documented
-optimism in small held-out sets: 4 relapse events in 29 patients is insufficient
+reaches $C = 0.87$ on relapse in the single test split, but cross-validated
+performance ($C = 0.67 \pm 0.18$) is more consistent with the EBMT benchmark.
+The wide single-split interval ($0.71$--$1.00$) reflects the well-documented
+optimism in small held-out sets: 3 relapse events in 29 patients is insufficient
 to distinguish model differences reliably.  Any clinical comparison should use
 the CV-corrected estimates rather than the single-split numbers.
 
@@ -2382,7 +2394,9 @@ advantageous specifically where alloreactivity is directional, not as a
 uniform improvement over distance-based scoring.  A second limitation is sample
 size: with 187 patients total and 29
 in the test set, all confidence intervals are very wide, and the GvHD end-point
-(16 events, 8.6\,\% of the cohort) cannot be reliably evaluated.  The cohort
+(40 events, 21.4\,\% of the cohort under the primary time-to-first-event
+encoding) is at best weakly estimable---$C = 0.566 \pm 0.085$ under
+cross-validation, and below chance on the single test split.  The cohort
 is also restricted to paediatric patients from a single centre, limiting
 generalisability to adult HSCT and multi-centre settings.
 

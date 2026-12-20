@@ -118,7 +118,7 @@
   <div class="col">
     <div class="abstract">
       <div class="a-lbl">Abstract</div>
-      <p>Outcome of haematopoietic stem cell transplantation depends critically on HLA compatibility, conventionally encoded as a binary match/mismatch count that discards most immunological information. Even the continuous distance metrics proposed as replacements share a subtler flaw: a Euclidean mismatch distance is symmetric and therefore <em>direction-blind</em>, whereas graft-versus-host alloreactivity is intrinsically directional. We propose CAPA, which represents each HLA allele with a frozen protein language model (ESM-2, 650M) and learns donor–recipient alloreactivity end-to-end via attention over the <em>signed</em> difference embeddings, feeding a DeepHit head that jointly predicts cumulative incidence of GvHD, relapse, and TRM as competing risks. On the public UCI Bone Marrow Transplant cohort (n = 187) we report tabular competing-risks baselines (Fine–Gray relapse 0.84 / TRM 0.66 on a single split; 5×5 cross-validation corrects this to Cox 0.60 / 0.56); CAPA's ESM-2 step cannot be run end-to-end there for want of per-allele HLA typing. In a controlled directional simulation, a scalar-distance Cox model collapses to near-chance (C = 0.58) while CAPA reaches C = 0.88, recovering 97% of the gap to a direction-aware oracle with non-overlapping confidence intervals on every seed — capturing directional information no scalar distance can encode. We release all code and weights as an open, reproducible proof-of-concept and discuss the small-cohort and simulation-based limitations frankly.</p>
+      <p>Outcome of haematopoietic stem cell transplantation depends critically on HLA compatibility, conventionally encoded as a binary match/mismatch count that discards most immunological information. Even the continuous distance metrics proposed as replacements share a subtler flaw: a Euclidean mismatch distance is symmetric and therefore <em>direction-blind</em>, whereas graft-versus-host alloreactivity is intrinsically directional. We propose CAPA, which represents each HLA allele with a frozen protein language model (ESM-2, 650M) and learns donor–recipient alloreactivity end-to-end via attention over the <em>signed</em> difference embeddings, feeding a DeepHit head that jointly predicts cumulative incidence of GvHD, relapse, and TRM as competing risks. On the public UCI Bone Marrow Transplant cohort (n = 187) we report tabular competing-risks baselines (Fine–Gray relapse 0.87 / TRM 0.84 on a single split; 5×5 cross-validation corrects this to Cox 0.67 / 0.62); CAPA's ESM-2 step cannot be run end-to-end there for want of per-allele HLA typing. In a controlled directional simulation, a scalar-distance Cox model collapses to near-chance (C = 0.58) while CAPA reaches C = 0.88, recovering 97% of the gap to a direction-aware oracle with non-overlapping confidence intervals on every seed — capturing directional information no scalar distance can encode. We release all code and weights as an open, reproducible proof-of-concept and discuss the small-cohort and simulation-based limitations frankly.</p>
     </div>
 
     <section id="s1">
@@ -172,16 +172,16 @@
 
     <section id="s3">
       <h2><span class="sn">3</span> Results</h2>
-      <p><b>3.1 · Tabular baselines on UCI BMT.</b> CAPA's ESM-2 step cannot be evaluated end-to-end on this cohort (it records aggregate mismatch counts, not per-allele typing), so we report tabular competing-risks baselines as reference points. On a single held-out test split (n = 29) the best baseline — Fine–Gray — reaches a time-dependent C-index of 0.84 for relapse and 0.66 for TRM. These single-split numbers are optimistic; repeated 5×5 cross-validation corrects them to Cox relapse 0.60 ± 0.14 and TRM 0.56 ± 0.06. GvHD was not evaluable owing to only 2 events in the test fold.<sup>[4]</sup></p>
+      <p><b>3.1 · Tabular baselines on UCI BMT.</b> CAPA's ESM-2 step cannot be evaluated end-to-end on this cohort (it records aggregate mismatch counts, not per-allele typing), so we report tabular competing-risks baselines as reference points. On a single held-out test split (n = 29) the best baseline — Fine–Gray — reaches a time-dependent C-index of 0.87 for relapse, with Cox highest on TRM at 0.84. These single-split numbers are optimistic; repeated 5×5 cross-validation corrects them to Cox relapse 0.67 ± 0.16 and TRM 0.62 ± 0.08. GvHD is weakly estimable at best (0.57 ± 0.09 cross-validated, below chance on the single split).<sup>[4]</sup></p>
 
       <table class="jtable" style="margin:24px 0">
-        <caption>Table 1 — Time-dependent C-index on the UCI BMT test set (n = 29), tabular baselines only. CAPA requires registry-scale data with per-allele HLA typing, absent here. Higher is better; — denotes not evaluable.</caption>
+        <caption>Table 1 — Time-dependent C-index on the UCI BMT test set (n = 29), time-to-first-event labels, tabular baselines only. CAPA requires registry-scale data with per-allele HLA typing, absent here. Higher is better; every GvHD interval crosses chance.</caption>
         <thead><tr><th>Model</th><th>Relapse</th><th>TRM</th><th>GvHD</th></tr></thead>
         <tbody>
-          <tr><td>Cox-PH (cause-specific)</td><td>0.75</td><td>0.65</td><td>—</td></tr>
-          <tr><td>Fine–Gray</td><td class="best">0.84</td><td class="best">0.66</td><td>—</td></tr>
-          <tr><td>Random Survival Forest</td><td>0.48</td><td>0.65</td><td>—</td></tr>
-          <tr><td>DeepHit (tabular HLA)</td><td>0.65</td><td>0.57</td><td>—</td></tr>
+          <tr><td>Cox-PH (cause-specific)</td><td>0.84</td><td class="best">0.84</td><td>0.41</td></tr>
+          <tr><td>Fine–Gray</td><td class="best">0.87</td><td>0.84</td><td>0.43</td></tr>
+          <tr><td>Random Survival Forest</td><td>0.82</td><td>0.78</td><td>0.48</td></tr>
+          <tr><td>DeepHit (tabular HLA)</td><td>0.73</td><td>0.65</td><td>0.45</td></tr>
         </tbody>
       </table>
 
