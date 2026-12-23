@@ -147,6 +147,8 @@ class AttentionWeightSet:
         Optional identifier used in figure titles.
     """
 
+## in addtion tto this attentionweigthset build another one as alternative attention set for different datasets
+
     donor_to_recip: list[F32]
     recip_to_donor: list[F32]
     loci: list[str]
